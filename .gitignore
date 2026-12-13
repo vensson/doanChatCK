@@ -1,0 +1,17 @@
+# Build outputs
+build/
+dist/
+*.class
+*.jar
+
+# NetBeans private files
+nbproject/private/
+
+# Runtime local data (keep data/nlp_dictionary.txt)
+data/*.dat
+data/*.log
+data/downloads/
+
+# OS files
+.DS_Store
+Thumbs.db

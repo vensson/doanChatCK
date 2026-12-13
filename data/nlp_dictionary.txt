@@ -1,0 +1,34 @@
+# NLP Quick Reply Dictionary (UTF-8)
+# Format:
+# [INTENT_NAME]
+# KEYWORDS: keyword1:weight, keyword2:weight, ...
+# REPLIES: reply1 | reply2 | reply3 | reply4
+
+[GREETING]
+KEYWORDS: xin chao:3.0, chao ban:3.0, chao anh:3.0, chao chi:3.0, chao em:3.0, chao:2.5, hello:3.0, hi:2.5, hey:2.5, alo:2.2, lo:1.5, chao buoi sang:3.5, chao buoi chieu:3.5, chao buoi toi:3.5, good morning:3.2, good evening:3.2, moi nguoi:1.8
+REPLIES: Chào bạn! Mình có thể giúp gì cho bạn? | Chào bạn nha, hôm nay công việc thế nào? | Hello! Bạn đang cần trao đổi việc gì đó? | Chào bạn, mình đang online đây!
+
+[WELLBEING]
+KEYWORDS: khoe khong:3.5, co khoe khong:3.5, on khong:3.0, sao roi:2.8, the nao roi:3.0, dao nay:2.8, an com chua:3.2, an gi chua:3.0, ngu chua:2.8, met khong:3.0, hom nay the nao:3.2, how are you:3.2, ban sao roi:3.2
+REPLIES: Mình vẫn khỏe, cảm ơn bạn nhé! Còn bạn thì sao? | Mình ổn lắm, cảm ơn bạn đã hỏi thăm! | Hơi bận chút nhưng vẫn ổn nè, bạn sao rồi? | Mình ăn rồi, cảm ơn bạn nha!
+
+[WORK_PROGRESS]
+KEYWORDS: tien do:3.5, xong chua:3.5, bao cao:3.2, deadline:3.5, du an:3.0, cong viec:3.0, task:3.0, lam toi dau:3.5, hoan thanh:3.0, gui file:3.2, tai lieu:2.8, code:2.8, loi:2.8, bug:3.0, fix:2.8, hop:2.8, meeting:3.0, nop bai:3.2, kiem tra:2.5, review:2.8, cap nhat:2.6
+REPLIES: Mình đang hoàn thiện phần cuối, sắp xong rồi! | Xong rồi bạn ơi, để mình gửi ngay cho bạn nhé. | Mình đang xử lý tới 80% rồi, tầm 30 phút nữa xong. | Để mình kiểm tra lại rồi báo bạn ngay nhé!
+
+[YES_NO_CONFIRM]
+KEYWORDS: duoc khong:3.5, ok khong:3.5, dong y khong:3.5, chac khong:3.2, co the:2.6, phai khong:3.0, dung khong:3.0, xac nhan:3.2, confirm:3.2, giup minh:3.2, gui giup:3.2, ho tro:2.8, nhe:1.8, nha:1.6, khong ban:2.2, duoc chu:3.0, on chu:2.8, chot:2.8
+REPLIES: OK, mình đồng ý nhé! | Được bạn ơi, để mình làm ngay cho. | Xin lỗi, hiện tại mình chưa tiện, để lát nữa nhé! | Chắc chắn rồi, cứ triển khai vậy đi bạn!
+
+[SCHEDULE_LOCATION]
+KEYWORDS: may gio:3.8, khi nao:3.2, luc nao:3.2, o dau:3.5, phong nao:3.5, dia chi:3.2, hen:3.0, gap nhau:3.2, lich:2.8, ngay mai:2.8, chieu nay:3.0, toi nay:3.0, sang mai:3.0, ranh khong:3.5, cafe:2.8, an trua:3.0, zoom:2.6, google meet:2.8, tang may:3.0
+REPLIES: Tầm 15 phút nữa mình rảnh nhé! | OK, hẹn gặp bạn đúng giờ đó nha! | Bạn chọn địa điểm đi, mình qua liền. | Lịch đó mình bận mất rồi, dời sang khung giờ khác được không?
+
+[THANKS_CLOSING]
+KEYWORDS: cam on:3.5, thanks:3.5, thank you:3.5, tks:3.2, ty:2.5, da ta:3.0, tam biet:3.5, bye:3.5, ngu ngon:3.5, hen gap lai:3.5, chuc ngu ngon:3.5, goodbye:3.5, see you:3.2, ket thuc:2.2
+REPLIES: Không có gì đâu bạn ơi! | Rất vui được hỗ trợ bạn nhé! | Tạm biệt, hẹn gặp lại bạn sau nha! | Chúc bạn một ngày thật tốt lành!
+
+[URGENT_CALL]
+KEYWORDS: goi dien:3.5, goi minh:3.5, alo minh:3.2, gap lam:3.5, khan cap:3.5, call:3.2, nghe may:3.5, noi chuyen:2.8, trao doi truc tiep:3.2
+REPLIES: OK, mình gọi cho bạn ngay đây! | Bạn gọi qua đi, mình đang sẵn sàng nghe máy. | Đợi mình 2 phút rồi mình gọi lại ngay nhé! | Có việc gì gấp thế, nhắn nhanh hoặc gọi mình đi!
+
