@@ -33,6 +33,7 @@ public class CallWindow extends JFrame {
     public interface CallControlListener {
         void onToggleMic();
         void onToggleCamera();
+        void onToggleVideoSource();
         void onEndCall();
     }
 
@@ -45,6 +46,7 @@ public class CallWindow extends JFrame {
     private JLabel timerLabel;
     private RoundedButton micButton;
     private RoundedButton cameraButton;
+    private RoundedButton sourceButton;
     private VideoCanvasPanel videoCanvas;
 
     private volatile BufferedImage remoteFrame;
@@ -153,11 +155,21 @@ public class CallWindow extends JFrame {
                     CustomComponents.BG_INPUT, CustomComponents.BG_HOVER, CustomComponents.TEXT_PRIMARY, 12);
             cameraButton.setIcon(CustomComponents.createVectorIcon(IconType.CAMERA, CustomComponents.TEXT_PRIMARY, 15));
             cameraButton.setBorderColor(CustomComponents.BORDER_SUBTLE);
-            cameraButton.setPreferredSize(new Dimension(145, 42));
+            cameraButton.setPreferredSize(new Dimension(138, 42));
             cameraButton.addActionListener(e -> {
                 if (controlListener != null) controlListener.onToggleCamera();
             });
             controls.add(cameraButton);
+
+            sourceButton = new RoundedButton("Chia sẻ màn hình",
+                    CustomComponents.CHIP_BG, CustomComponents.CHIP_HOVER, CustomComponents.ACCENT_BLUE, 12);
+            sourceButton.setIcon(CustomComponents.createVectorIcon(IconType.VIDEO, CustomComponents.ACCENT_BLUE, 15));
+            sourceButton.setBorderColor(CustomComponents.CHIP_BORDER);
+            sourceButton.setPreferredSize(new Dimension(165, 42));
+            sourceButton.addActionListener(e -> {
+                if (controlListener != null) controlListener.onToggleVideoSource();
+            });
+            controls.add(sourceButton);
         }
 
         RoundedButton endBtn = new RoundedButton("Kết thúc",
@@ -202,6 +214,12 @@ public class CallWindow extends JFrame {
                     enabled ? CustomComponents.BG_INPUT : new Color(254, 243, 199),
                     enabled ? CustomComponents.BG_HOVER : new Color(253, 230, 138)
             );
+        }
+    }
+
+    public void setScreenShareActive(boolean screenShare) {
+        if (sourceButton != null) {
+            sourceButton.setText(screenShare ? "Về Camera" : "Chia sẻ màn hình");
         }
     }
 

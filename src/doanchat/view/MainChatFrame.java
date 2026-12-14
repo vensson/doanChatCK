@@ -53,6 +53,7 @@ public class MainChatFrame extends JFrame {
         void onPeerSelected(PeerInfo peer);
         void onGroupSelected(GroupChat group);
         void onSendMessage(String text);
+        void onRecallMessage(ChatMessage message);
         void onQuickReplyClicked(String suggestion, boolean sendImmediately);
         void onSendFileRequested();
         void onStartCall(PeerInfo peer, CallType callType);
@@ -109,7 +110,7 @@ public class MainChatFrame extends JFrame {
     private RoundedButton sendBtn;
 
     public MainChatFrame(User localUser, String serverBadge) {
-        super("Doanchat P2P — " + localUser.getDisplayName() + " (" + localUser.getUserId() + ")");
+        super("HelloChat — " + localUser.getDisplayName() + " (" + localUser.getUserId() + ")");
         this.localUser = localUser;
         initUI(serverBadge);
     }
@@ -303,15 +304,15 @@ public class MainChatFrame extends JFrame {
         JPanel leftHeader = new JPanel(new BorderLayout(10, 0));
         leftHeader.setOpaque(false);
 
-        chatHeaderAvatar = new AvatarCircle("D", "init", 42, false, false);
+        chatHeaderAvatar = new AvatarCircle("H", "init", 42, false, false);
         JPanel titleCol = new JPanel(new GridLayout(2, 1, 0, 2));
         titleCol.setOpaque(false);
 
-        chatTitleLabel = new JLabel("Chào mừng đến với Doanchat P2P");
+        chatTitleLabel = new JLabel("HelloChat");
         chatTitleLabel.setFont(new Font("Segoe UI", Font.BOLD, 15));
         chatTitleLabel.setForeground(CustomComponents.TEXT_PRIMARY);
 
-        chatSubLabel = new JLabel("Chọn một người bạn hoặc nhóm bên trái để bắt đầu trò chuyện");
+        chatSubLabel = new JLabel("Chọn cuộc trò chuyện");
         chatSubLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         chatSubLabel.setForeground(CustomComponents.TEXT_MUTED);
 
@@ -482,7 +483,7 @@ public class MainChatFrame extends JFrame {
             if (actionListener != null) actionListener.onSendFileRequested();
         });
 
-        messageInputField = new RoundedTextField("Nhập tin nhắn... (Enter để gửi)");
+        messageInputField = new RoundedTextField("Nhập tin nhắn...");
         messageInputField.setEnabled(false);
         messageInputField.addActionListener(e -> triggerSend());
 
@@ -508,21 +509,14 @@ public class MainChatFrame extends JFrame {
         messagesContainer.add(Box.createVerticalGlue());
         EmptyChatIllustration art = new EmptyChatIllustration();
         art.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel title = new JLabel("Bắt đầu trò chuyện nội bộ P2P");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        title.setForeground(CustomComponents.TEXT_PRIMARY);
+        JLabel title = new JLabel("HelloChat");
+        title.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        title.setForeground(CustomComponents.ACCENT_BLUE);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel sub = new JLabel("Kết bạn để nhắn tin không giới hạn (người lạ tối đa 3 tin nhắn làm quen)");
-        sub.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        sub.setForeground(CustomComponents.TEXT_MUTED);
-        sub.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         messagesContainer.add(art);
         messagesContainer.add(Box.createVerticalStrut(10));
         messagesContainer.add(title);
-        messagesContainer.add(Box.createVerticalStrut(4));
-        messagesContainer.add(sub);
         messagesContainer.add(Box.createVerticalGlue());
         messagesContainer.revalidate();
         messagesContainer.repaint();
@@ -807,10 +801,10 @@ public class MainChatFrame extends JFrame {
             int left = Math.max(0, maxStrangerMsgs - sentStrangerMsgs);
             if (left > 0) {
                 relationshipLabel.setText(peer.isFriendRequestOutgoing()
-                        ? "Đã gửi lời mời kết bạn (đang chờ chấp nhận). Bạn còn " + left + "/" + maxStrangerMsgs + " tin nhắn làm quen."
-                        : "Chưa kết bạn — Chỉ được gửi tối đa " + maxStrangerMsgs + " tin nhắn (còn " + left + "/" + maxStrangerMsgs + "). Kết bạn để nhắn tự do & gửi file.");
+                        ? "Đã gửi lời mời kết bạn • Còn " + left + "/" + maxStrangerMsgs + " tin nhắn"
+                        : "Chưa kết bạn • Còn " + left + "/" + maxStrangerMsgs + " tin nhắn làm quen");
             } else {
-                relationshipLabel.setText("Đã hết 3/3 tin nhắn làm quen! Vui lòng chờ " + peer.getDisplayName() + " chấp nhận lời mời kết bạn để tiếp tục nhắn tin.");
+                relationshipLabel.setText("Đã hết 3/3 tin nhắn làm quen — Chờ chấp nhận kết bạn");
             }
             if (!peer.isFriendRequestOutgoing()) {
                 RoundedButton sendReqBtn = new RoundedButton("Gửi lời mời kết bạn", CustomComponents.ACCENT_BLUE, CustomComponents.ACCENT_BLUE_HOVER, Color.WHITE, 8);
@@ -859,7 +853,9 @@ public class MainChatFrame extends JFrame {
             messagesContainer.add(empty);
         } else {
             for (ChatMessage m : messages) {
-                messagesContainer.add(new ChatBubble(m, isGroupChat));
+                messagesContainer.add(new ChatBubble(m, isGroupChat, msg -> {
+                    if (actionListener != null) actionListener.onRecallMessage(msg);
+                }));
                 messagesContainer.add(Box.createVerticalStrut(10));
             }
         }
@@ -872,7 +868,9 @@ public class MainChatFrame extends JFrame {
         if (messagesContainer.getComponentCount() == 2 && messagesContainer.getComponent(1) instanceof JLabel) {
             messagesContainer.removeAll();
         }
-        messagesContainer.add(new ChatBubble(message, isGroupChat));
+        messagesContainer.add(new ChatBubble(message, isGroupChat, msg -> {
+            if (actionListener != null) actionListener.onRecallMessage(msg);
+        }));
         messagesContainer.add(Box.createVerticalStrut(10));
         messagesContainer.revalidate();
         messagesContainer.repaint();

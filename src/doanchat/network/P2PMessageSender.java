@@ -31,10 +31,11 @@ public class P2PMessageSender {
         void onFailed(String transferId, String reason);
     }
 
-    public void sendDirectMessage(PeerInfo target, String senderId, String senderDisplayName,
+    public void sendDirectMessage(PeerInfo target, String msgId, String senderId, String senderDisplayName,
                                   String content, long timestampMillis) throws IOException {
         String header = String.join("|",
                 "MSG",
+                msgId,
                 senderId,
                 encodeB64(senderDisplayName),
                 String.valueOf(timestampMillis),
@@ -47,11 +48,12 @@ public class P2PMessageSender {
      * P2P Mesh Group Chat: delivers the group message directly via TCP to every online member peer.
      * Returns the number of online peers that successfully received the message.
      */
-    public int sendGroupMessage(List<PeerInfo> onlineMembers, String groupId,
+    public int sendGroupMessage(List<PeerInfo> onlineMembers, String msgId, String groupId,
                                 String senderId, String senderDisplayName,
                                 String content, long timestampMillis) {
         String header = String.join("|",
                 "GMSG",
+                msgId,
                 groupId,
                 senderId,
                 encodeB64(senderDisplayName),
@@ -68,6 +70,35 @@ public class P2PMessageSender {
                 delivered++;
             } catch (IOException ignored) {
                 // Member unreachable; continue mesh delivery to remaining peers
+            }
+        }
+        return delivered;
+    }
+
+    /**
+     * Sends a message recall (unsend) frame directly over P2P TCP to a single peer.
+     */
+    public void sendRecallMessage(PeerInfo target, String msgId, String senderId, String groupIdOrEmpty) throws IOException {
+        String header = String.join("|",
+                "RECALL",
+                msgId,
+                senderId,
+                groupIdOrEmpty == null ? "" : groupIdOrEmpty
+        );
+        sendControlFrame(target.getIpAddress(), target.getTcpPort(), header);
+    }
+
+    /**
+     * Broadcasts a message recall frame to all online members in a P2P Mesh group.
+     */
+    public int sendGroupRecallMessage(List<PeerInfo> onlineMembers, String msgId, String senderId, String groupId) {
+        int delivered = 0;
+        for (PeerInfo member : onlineMembers) {
+            if (!member.isOnline() || member.getTcpPort() <= 0) continue;
+            try {
+                sendRecallMessage(member, msgId, senderId, groupId);
+                delivered++;
+            } catch (IOException ignored) {
             }
         }
         return delivered;

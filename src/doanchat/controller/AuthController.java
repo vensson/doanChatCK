@@ -91,6 +91,9 @@ public class AuthController implements AuthFrame.AuthActionListener {
                     @Override public void onGroupMessageReceived(String gid, ChatMessage m) {
                         if (controllerRef[0] != null) controllerRef[0].onGroupMessageReceived(gid, m);
                     }
+                    @Override public void onMessageRecalled(String msgId, String senderId, String gid) {
+                        if (controllerRef[0] != null) controllerRef[0].onMessageRecalled(msgId, senderId, gid);
+                    }
                     @Override public void onFileReceiveStarted(String tid, String sender, String fname, long total) {
                         if (controllerRef[0] != null) controllerRef[0].onFileReceiveStarted(tid, sender, fname, total);
                     }
@@ -117,12 +120,13 @@ public class AuthController implements AuthFrame.AuthActionListener {
                     }
                 });
                 int tcpPort = p2pListener.start();
-                int videoUdpPort = NetworkUtils.findFreeUdpPort();
+                videoManager = new VideoCallManager(0, userId, userId);
+                int videoUdpPort = videoManager.getLocalUdpPort();
 
                 registryClient = new RegistryClient(host, serverPort);
                 User loggedInUser = registryClient.login(userId, passHash, localLanIp, tcpPort, audioUdpPort, videoUdpPort);
 
-                videoManager = new VideoCallManager(videoUdpPort, loggedInUser.getDisplayName(), loggedInUser.getUserId());
+                videoManager.updateIdentity(loggedInUser.getDisplayName(), loggedInUser.getUserId());
 
                 final VoiceCallManager finalVoice = voiceManager;
                 final VideoCallManager finalVideo = videoManager;

@@ -25,12 +25,15 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -105,7 +108,7 @@ public class MainChatController implements
         this.p2pSender = new P2PMessageSender();
         this.nlpService = new NLPQuickReplyService();
 
-        String badge = "Đã kết nối Server (" + registryClient.getServerHost() + ":" + registryClient.getServerPort() + ")";
+        String badge = "Online • " + registryClient.getServerHost() + ":" + registryClient.getServerPort();
         this.view = new MainChatFrame(localUser, badge);
         this.view.setActionListener(this);
 
@@ -115,6 +118,7 @@ public class MainChatController implements
         );
 
         this.p2pListener.setBlockedChecker(uid -> blockedIds.contains(uid.toLowerCase()));
+        loadHistoryFromDisk();
         this.registryClient.setListener(this);
         this.registryClient.requestStateSync();
 
@@ -184,7 +188,7 @@ public class MainChatController implements
 
             networkExecutor.submit(() -> {
                 try {
-                    p2pSender.sendDirectMessage(target, localUser.getUserId(), localUser.getDisplayName(), text, now);
+                    p2pSender.sendDirectMessage(target, out.getId(), localUser.getUserId(), localUser.getDisplayName(), text, now);
                 } catch (IOException ex) {
                     SwingUtilities.invokeLater(() ->
                             addSystemNotice(target.getUserId(), "Gửi tin nhắn P2P thất bại: " + ex.getMessage()));
@@ -201,7 +205,7 @@ public class MainChatController implements
             List<PeerInfo> onlineMembers = getOnlineGroupMemberPeers(group);
             networkExecutor.submit(() -> {
                 int delivered = p2pSender.sendGroupMessage(
-                        onlineMembers, group.getGroupId(),
+                        onlineMembers, out.getId(), group.getGroupId(),
                         localUser.getUserId(), localUser.getDisplayName(), text, now);
                 if (onlineMembers.isEmpty()) {
                     SwingUtilities.invokeLater(() ->
@@ -212,6 +216,52 @@ public class MainChatController implements
                 }
             });
         }
+    }
+
+    @Override
+    public void onRecallMessage(ChatMessage message) {
+        if (message == null || message.isIncoming() || message.isRecalled() || message.isSystemNotice()) {
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(view,
+                "Thu hồi (gỡ) tin nhắn này ở cả hai phía?", "Thu hồi tin nhắn", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) return;
+
+        message.markRecalled();
+        saveHistoryToDisk();
+
+        String convKey = message.getConversationKey().toLowerCase();
+        boolean isGroup = groupsMap.containsKey(convKey);
+
+        if (isGroup) {
+            GroupChat g = groupsMap.get(convKey);
+            if (g != null) {
+                g.setLastMessagePreview(extractLastPreview(getHistory(convKey)));
+                List<PeerInfo> onlineMembers = getOnlineGroupMemberPeers(g);
+                networkExecutor.submit(() -> p2pSender.sendGroupRecallMessage(
+                        onlineMembers, message.getId(), localUser.getUserId(), g.getGroupId()));
+            }
+            if (activeGroup != null && activeGroup.getGroupId().equalsIgnoreCase(convKey)) {
+                view.renderMessages(getHistory(convKey), true);
+            }
+        } else {
+            PeerInfo target = peersMap.get(convKey);
+            if (target != null) {
+                target.setLastMessagePreview(extractLastPreview(getHistory(convKey)));
+                if (target.isOnline() && !target.isBlockedByMe()) {
+                    networkExecutor.submit(() -> {
+                        try {
+                            p2pSender.sendRecallMessage(target, message.getId(), localUser.getUserId(), "");
+                        } catch (IOException ignored) {
+                        }
+                    });
+                }
+            }
+            if (activePeer != null && activePeer.getUserId().equalsIgnoreCase(convKey)) {
+                view.renderMessages(getHistory(convKey), false);
+            }
+        }
+        refreshSidebar();
     }
 
     @Override
@@ -277,7 +327,7 @@ public class MainChatController implements
                     @Override public void onCompleted(String id) {
                         SwingUtilities.invokeLater(() -> {
                             dlg.dispose();
-                            ChatMessage msg = ChatMessage.file(convKey.toLowerCase(),
+                            ChatMessage msg = ChatMessage.file(id, convKey.toLowerCase(),
                                     localUser.getUserId(), localUser.getDisplayName(),
                                     file.getName(), file.length(), file.getAbsolutePath(),
                                     System.currentTimeMillis(), false);
@@ -555,6 +605,8 @@ public class MainChatController implements
                 if (prev != null) {
                     p.setUnreadCount(prev.getUnreadCount());
                     p.setLastMessagePreview(prev.getLastMessagePreview());
+                } else {
+                    p.setLastMessagePreview(extractLastPreview(histories.get(k)));
                 }
                 applySocialFlags(p);
                 peersMap.put(k, p);
@@ -606,6 +658,8 @@ public class MainChatController implements
                 if (prev != null) {
                     g.setUnreadCount(prev.getUnreadCount());
                     g.setLastMessagePreview(prev.getLastMessagePreview());
+                } else {
+                    g.setLastMessagePreview(extractLastPreview(histories.get(k)));
                 }
                 groupsMap.put(k, g);
             }
@@ -633,6 +687,7 @@ public class MainChatController implements
             if (blockedIds.contains(key)) return;
 
             getHistory(key).add(message);
+            saveHistoryToDisk();
             logMessageToDisk(message);
 
             PeerInfo senderPeer = peersMap.get(key);
@@ -655,6 +710,7 @@ public class MainChatController implements
             if (blockedIds.contains(message.getSenderUserId().toLowerCase())) return;
             String gKey = groupId.toLowerCase();
             getHistory(gKey).add(message);
+            saveHistoryToDisk();
             logMessageToDisk(message);
 
             GroupChat group = groupsMap.get(gKey);
@@ -670,6 +726,42 @@ public class MainChatController implements
         });
     }
 
+    @Override
+    public void onMessageRecalled(String msgId, String senderId, String groupIdOrEmpty) {
+        SwingUtilities.invokeLater(() -> {
+            if (blockedIds.contains(senderId.toLowerCase())) return;
+            boolean isGroup = groupIdOrEmpty != null && !groupIdOrEmpty.isBlank();
+            String convKey = isGroup ? groupIdOrEmpty.toLowerCase() : senderId.toLowerCase();
+            List<ChatMessage> list = histories.get(convKey);
+            if (list == null) return;
+
+            boolean changed = false;
+            for (ChatMessage m : list) {
+                if (m.getId().equals(msgId) && m.getSenderUserId().equalsIgnoreCase(senderId)) {
+                    m.markRecalled();
+                    changed = true;
+                    break;
+                }
+            }
+            if (!changed) return;
+
+            saveHistoryToDisk();
+            if (isGroup) {
+                GroupChat g = groupsMap.get(convKey);
+                if (g != null) g.setLastMessagePreview(extractLastPreview(list));
+                if (activeGroup != null && activeGroup.getGroupId().equalsIgnoreCase(convKey)) {
+                    view.renderMessages(list, true);
+                }
+            } else {
+                PeerInfo p = peersMap.get(convKey);
+                if (p != null) p.setLastMessagePreview(extractLastPreview(list));
+                if (activePeer != null && activePeer.getUserId().equalsIgnoreCase(convKey)) {
+                    view.renderMessages(list, false);
+                }
+            }
+            refreshSidebar();
+        });
+    }
     @Override
     public void onFileReceiveStarted(String transferId, String senderDisplayName, String fileName, long totalSize) {
         SwingUtilities.invokeLater(() -> {
@@ -698,6 +790,7 @@ public class MainChatController implements
             boolean isGroup = groupIdOrEmpty != null && !groupIdOrEmpty.isBlank();
             String convKey = isGroup ? groupIdOrEmpty.toLowerCase() : fileMessage.getSenderUserId().toLowerCase();
             getHistory(convKey).add(fileMessage);
+            saveHistoryToDisk();
 
             if (isGroup) {
                 GroupChat g = groupsMap.get(convKey);
@@ -796,11 +889,85 @@ public class MainChatController implements
 
     private void appendMessage(String convKey, ChatMessage msg, boolean isGroup) {
         getHistory(convKey).add(msg);
+        if (!msg.isSystemNotice()) {
+            saveHistoryToDisk();
+        }
         logMessageToDisk(msg);
         boolean isCurrent = isGroup
                 ? (activeGroup != null && activeGroup.getGroupId().equalsIgnoreCase(convKey))
                 : (activePeer != null && activePeer.getUserId().equalsIgnoreCase(convKey));
         if (isCurrent) view.appendMessage(msg, isGroup);
+    }
+
+    private Path getHistoryFilePath() {
+        String safeUser = localUser.getUserId().replaceAll("[^a-zA-Z0-9_-]", "_");
+        return Paths.get("data", "history_" + safeUser + ".dat");
+    }
+
+    @SuppressWarnings("unchecked")
+    private void loadHistoryFromDisk() {
+        Path file = getHistoryFilePath();
+        if (!Files.isRegularFile(file)) return;
+        try (ObjectInputStream ois = new ObjectInputStream(Files.newInputStream(file))) {
+            Map<String, List<ChatMessage>> loaded = (Map<String, List<ChatMessage>>) ois.readObject();
+            if (loaded != null) {
+                for (Map.Entry<String, List<ChatMessage>> entry : loaded.entrySet()) {
+                    String convKey = entry.getKey().toLowerCase();
+                    List<ChatMessage> msgs = new ArrayList<>(entry.getValue());
+                    histories.put(convKey, msgs);
+
+                    // Restore outgoing message count for 3-message stranger limit
+                    int sentCount = 0;
+                    for (ChatMessage m : msgs) {
+                        if (!m.isIncoming() && !m.isSystemNotice()) sentCount++;
+                    }
+                    if (sentCount > 0) {
+                        strangerSentCounts.put(convKey, sentCount);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private synchronized void saveHistoryToDisk() {
+        Map<String, List<ChatMessage>> snapshot = new HashMap<>();
+        for (Map.Entry<String, List<ChatMessage>> entry : histories.entrySet()) {
+            List<ChatMessage> persistable = new ArrayList<>();
+            for (ChatMessage m : entry.getValue()) {
+                if (!m.isSystemNotice()) {
+                    persistable.add(m);
+                }
+            }
+            if (!persistable.isEmpty()) {
+                snapshot.put(entry.getKey(), persistable);
+            }
+        }
+        networkExecutor.submit(() -> writeHistorySnapshot(snapshot));
+    }
+
+    private synchronized void writeHistorySnapshot(Map<String, List<ChatMessage>> snapshot) {
+        try {
+            Path file = getHistoryFilePath();
+            Files.createDirectories(file.getParent());
+            try (ObjectOutputStream oos = new ObjectOutputStream(Files.newOutputStream(file))) {
+                oos.writeObject(snapshot);
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
+    private String extractLastPreview(List<ChatMessage> msgs) {
+        if (msgs == null || msgs.isEmpty()) return "";
+        for (int i = msgs.size() - 1; i >= 0; i--) {
+            ChatMessage m = msgs.get(i);
+            if (!m.isSystemNotice()) {
+                if (m.isRecalled()) return "Tin nhắn đã được thu hồi";
+                if (m.isFileMessage()) return "[Tệp] " + m.getFileName();
+                return (m.isIncoming() ? "" : "Tôi: ") + m.getContent();
+            }
+        }
+        return "";
     }
 
     private void addSystemNotice(String convKey, String text) {
@@ -861,6 +1028,17 @@ public class MainChatController implements
     public synchronized void shutdown(boolean reopenAuth) {
         if (shutDown) return;
         shutDown = true;
+
+        // Flush history synchronously before stopping executor
+        Map<String, List<ChatMessage>> snapshot = new HashMap<>();
+        for (Map.Entry<String, List<ChatMessage>> entry : histories.entrySet()) {
+            List<ChatMessage> persistable = new ArrayList<>();
+            for (ChatMessage m : entry.getValue()) {
+                if (!m.isSystemNotice()) persistable.add(m);
+            }
+            if (!persistable.isEmpty()) snapshot.put(entry.getKey(), persistable);
+        }
+        writeHistorySnapshot(snapshot);
 
         callController.shutdown();
         registryClient.logout();

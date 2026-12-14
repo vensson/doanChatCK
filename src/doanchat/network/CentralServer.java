@@ -105,16 +105,8 @@ public class CentralServer {
     private final Map<String, GroupChat> groupsMap = new ConcurrentHashMap<>();
     private final Map<String, ActiveSession> onlineSessions = new ConcurrentHashMap<>();
 
-    private final ExecutorService clientPool = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "CentralServer-Worker");
-        t.setDaemon(true);
-        return t;
-    });
-    private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "CentralServer-Watchdog");
-        t.setDaemon(true);
-        return t;
-    });
+    private ExecutorService clientPool;
+    private ScheduledExecutorService watchdog;
 
     private volatile ServerSocket serverSocket;
     private volatile boolean running;
@@ -156,14 +148,23 @@ public class CentralServer {
         return groupsMap.size();
     }
 
-    public void start() throws IOException {
+    public synchronized void start() throws IOException {
         if (running) return;
+        clientPool = Executors.newCachedThreadPool(r -> {
+            Thread t = new Thread(r, "CentralServer-Worker");
+            t.setDaemon(true);
+            return t;
+        });
+        watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "CentralServer-Watchdog");
+            t.setDaemon(true);
+            return t;
+        });
         serverSocket = new ServerSocket(port, 50, InetAddress.getByName("0.0.0.0"));
         running = true;
 
         String lanIp = NetworkUtils.detectLanIpAddress();
-        log("Central Registry Server đang chạy tại " + lanIp + ":" + getPort()
-                + " (" + accounts.size() + " tài khoản, " + groupsMap.size() + " nhóm)");
+        log("HelloChat Server khởi động tại " + lanIp + ":" + getPort());
         notifyStats();
 
         Thread acceptThread = new Thread(this::acceptLoop, "CentralServer-Accept");
@@ -610,6 +611,65 @@ public class CentralServer {
                 .collect(Collectors.toList());
     }
 
+    public List<AccountCredentials> getAllAccountsSnapshot() {
+        return accounts.values().stream()
+                .sorted(Comparator.comparing(AccountCredentials::getUserId, String.CASE_INSENSITIVE_ORDER))
+                .collect(Collectors.toList());
+    }
+
+    public PeerInfo getOnlinePeer(String userId) {
+        if (userId == null) return null;
+        ActiveSession s = onlineSessions.get(userId.toLowerCase());
+        return s != null ? s.peerInfo : null;
+    }
+
+    public boolean kickUser(String userId) {
+        if (userId == null) return false;
+        String key = userId.toLowerCase();
+        if (onlineSessions.containsKey(key)) {
+            removeOnlineSession(key, "ngắt kết nối bởi Admin");
+            return true;
+        }
+        return false;
+    }
+
+    public boolean resetAccountPassword(String userId, String newPasswordHash) {
+        if (userId == null || newPasswordHash == null || newPasswordHash.length() < 32) return false;
+        AccountCredentials cred = accounts.get(userId.toLowerCase());
+        if (cred == null) return false;
+        cred.setPasswordHash(newPasswordHash);
+        saveAccounts();
+        log("Admin đã đặt lại mật khẩu cho " + cred.getUserId());
+        return true;
+    }
+
+    public boolean deleteAccount(String userId) {
+        if (userId == null) return false;
+        String key = userId.toLowerCase();
+        AccountCredentials removed;
+        synchronized (accounts) {
+            removed = accounts.remove(key);
+            if (removed == null) return false;
+            saveAccounts();
+        }
+        ActiveSession s = onlineSessions.remove(key);
+        if (s != null) s.closeQuietly();
+
+        friendsMap.remove(key);
+        friendsMap.values().forEach(set -> set.remove(key));
+        incomingFriendReqMap.remove(key);
+        incomingFriendReqMap.values().forEach(set -> set.remove(key));
+        blockedMap.remove(key);
+        blockedMap.values().forEach(set -> set.remove(key));
+        saveSocialData();
+
+        log("Admin đã xóa tài khoản: " + removed.getUserId());
+        broadcastDirectoryToAll();
+        notifyPeerListener();
+        notifyStats();
+        return true;
+    }
+
     private void notifyPeerListener() {
         ServerEventListener l = this.eventListener;
         if (l != null) l.onPeerListChanged(getOnlinePeersSnapshot());
@@ -696,17 +756,19 @@ public class CentralServer {
         } catch (IOException ignored) {}
     }
 
-    public void stop() {
+    public synchronized void stop() {
+        if (!running) return;
         running = false;
-        watchdog.shutdownNow();
+        if (watchdog != null) watchdog.shutdownNow();
         for (ActiveSession s : onlineSessions.values()) s.closeQuietly();
         onlineSessions.clear();
         if (serverSocket != null) {
             try { serverSocket.close(); } catch (IOException ignored) {}
         }
-        clientPool.shutdownNow();
+        if (clientPool != null) clientPool.shutdownNow();
         saveAccounts();
         saveSocialData();
-        log("Central Registry Server đã dừng.");
+        notifyPeerListener();
+        log("HelloChat Server đã dừng.");
     }
 }

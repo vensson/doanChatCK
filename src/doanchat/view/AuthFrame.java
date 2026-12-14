@@ -62,7 +62,7 @@ public class AuthFrame extends JFrame {
     private JLabel feedbackLabel;
 
     public AuthFrame() {
-        super("Doanchat P2P — Đăng nhập & Đăng ký");
+        super("HelloChat");
         initUI();
     }
 
@@ -97,10 +97,10 @@ public class AuthFrame extends JFrame {
         JLabel logoIcon = new JLabel(CustomComponents.createVectorIcon(IconType.LOGO, CustomComponents.ACCENT_BLUE, 40));
         JPanel brandText = new JPanel(new GridLayout(2, 1, 0, 2));
         brandText.setOpaque(false);
-        JLabel title = new JLabel("Doanchat P2P");
+        JLabel title = new JLabel("HelloChat");
         title.setFont(new Font("Segoe UI", Font.BOLD, 22));
         title.setForeground(CustomComponents.ACCENT_BLUE);
-        JLabel subtitle = new JLabel("Nhắn tin LAN trực tiếp • Gọi Video/Thoại • Gửi File");
+        JLabel subtitle = new JLabel("Nhắn tin & Gọi Video nội bộ");
         subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         subtitle.setForeground(CustomComponents.TEXT_MUTED);
         brandText.add(title);
@@ -144,7 +144,7 @@ public class AuthFrame extends JFrame {
         g.insets = new Insets(2, 4, 2, 4);
 
         String lanIp = NetworkUtils.detectLanIpAddress();
-        JLabel srvLbl = new JLabel("Kết nối tới Central Server (hãy chạy ServerMain.java trước):");
+        JLabel srvLbl = new JLabel("Máy chủ (IP / Port):");
         srvLbl.setFont(new Font("Segoe UI", Font.BOLD, 11));
         srvLbl.setForeground(CustomComponents.TEXT_PRIMARY);
         g.gridx = 0; g.gridy = 0; g.gridwidth = 2; g.weightx = 1.0;
@@ -189,15 +189,15 @@ public class AuthFrame extends JFrame {
         g.gridx = 0; g.weightx = 1.0; g.fill = GridBagConstraints.HORIZONTAL;
         g.insets = new Insets(4, 0, 4, 0);
 
-        loginIdField = new RoundedTextField("Nhập User ID (VD: @userA)");
-        loginPassField = new RoundedPasswordField("Nhập mật khẩu");
+        loginIdField = new RoundedTextField("@username");
+        loginPassField = new RoundedPasswordField("Mật khẩu");
 
-        g.gridy = 0; p.add(makeFieldLabel("User ID (@username)"), g);
+        g.gridy = 0; p.add(makeFieldLabel("User ID"), g);
         g.gridy = 1; g.ipady = 4; p.add(loginIdField, g);
         g.gridy = 2; g.ipady = 0; g.insets = new Insets(12, 0, 4, 0); p.add(makeFieldLabel("Mật khẩu"), g);
         g.gridy = 3; g.ipady = 4; g.insets = new Insets(4, 0, 4, 0); p.add(loginPassField, g);
 
-        loginSubmitBtn = new RoundedButton("Đăng nhập ngay",
+        loginSubmitBtn = new RoundedButton("Đăng nhập",
                 CustomComponents.ACCENT_BLUE, CustomComponents.ACCENT_BLUE_HOVER, Color.WHITE, 12);
         loginSubmitBtn.setFont(new Font("Segoe UI", Font.BOLD, 14));
         loginSubmitBtn.addActionListener(e -> submitLogin());
@@ -218,8 +218,8 @@ public class AuthFrame extends JFrame {
         g.gridx = 0; g.weightx = 1.0; g.fill = GridBagConstraints.HORIZONTAL;
         g.insets = new Insets(3, 0, 3, 0);
 
-        regIdField = new RoundedTextField("Bắt đầu bằng @ (VD: @userA)");
-        regIdHintLabel = new JLabel("Định dạng: @username (3-24 ký tự chữ, số, _, không dấu)");
+        regIdField = new RoundedTextField("@username");
+        regIdHintLabel = new JLabel(" ");
         regIdHintLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         regIdHintLabel.setForeground(CustomComponents.TEXT_MUTED);
 
@@ -227,13 +227,12 @@ public class AuthFrame extends JFrame {
             private void validateLive() {
                 String t = regIdField.getText().trim();
                 if (t.isEmpty()) {
-                    regIdHintLabel.setText("Định dạng: @username (3-24 ký tự không dấu)");
-                    regIdHintLabel.setForeground(CustomComponents.TEXT_MUTED);
+                    regIdHintLabel.setText(" ");
                 } else if (AccountCredentials.isValidUserId(t)) {
-                    regIdHintLabel.setText("✓ User ID hợp lệ");
+                    regIdHintLabel.setText("✓ Hợp lệ");
                     regIdHintLabel.setForeground(CustomComponents.CALL_GREEN);
                 } else {
-                    regIdHintLabel.setText("✗ Phải bắt đầu bằng @ và chỉ gồm chữ, số, _");
+                    regIdHintLabel.setText("✗ Bắt đầu bằng @ (3-24 ký tự chữ, số, _)");
                     regIdHintLabel.setForeground(CustomComponents.DANGER_RED);
                 }
             }
@@ -242,18 +241,18 @@ public class AuthFrame extends JFrame {
             @Override public void changedUpdate(DocumentEvent e) { validateLive(); }
         });
 
-        regDisplayNameField = new RoundedTextField("Tên hiển thị (VD: Nguyễn Văn A)");
-        regPassField = new RoundedPasswordField("Mật khẩu (>= 4 ký tự)");
-        regConfirmPassField = new RoundedPasswordField("Nhập lại mật khẩu");
+        regDisplayNameField = new RoundedTextField("Tên hiển thị");
+        regPassField = new RoundedPasswordField("Mật khẩu");
+        regConfirmPassField = new RoundedPasswordField("Xác nhận mật khẩu");
 
-        g.gridy = 0; p.add(makeFieldLabel("User ID độc nhất (@username)"), g);
+        g.gridy = 0; p.add(makeFieldLabel("User ID (@username)"), g);
         g.gridy = 1; g.ipady = 2; p.add(regIdField, g);
         g.gridy = 2; g.ipady = 0; p.add(regIdHintLabel, g);
 
-        g.gridy = 3; g.insets = new Insets(8, 0, 3, 0); p.add(makeFieldLabel("Tên hiển thị (Hỗ trợ tiếng Việt)"), g);
+        g.gridy = 3; g.insets = new Insets(8, 0, 3, 0); p.add(makeFieldLabel("Tên hiển thị"), g);
         g.gridy = 4; g.ipady = 2; g.insets = new Insets(2, 0, 3, 0); p.add(regDisplayNameField, g);
 
-        g.gridy = 5; g.ipady = 0; g.insets = new Insets(8, 0, 3, 0); p.add(makeFieldLabel("Mật khẩu & Xác nhận mật khẩu"), g);
+        g.gridy = 5; g.ipady = 0; g.insets = new Insets(8, 0, 3, 0); p.add(makeFieldLabel("Mật khẩu"), g);
         JPanel passRow = new JPanel(new GridLayout(1, 2, 8, 0));
         passRow.setOpaque(false);
         passRow.add(regPassField);

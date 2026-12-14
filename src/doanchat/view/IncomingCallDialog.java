@@ -62,7 +62,7 @@ public class IncomingCallDialog extends JDialog {
         nameLbl.setFont(new Font("Segoe UI", Font.BOLD, 16));
         nameLbl.setForeground(CustomComponents.TEXT_PRIMARY);
 
-        JLabel ipLbl = new JLabel("Kết nối trực tiếp P2P từ LAN: " + callerIp);
+        JLabel ipLbl = new JLabel("HelloChat • " + callerIp);
         ipLbl.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         ipLbl.setForeground(CustomComponents.TEXT_MUTED);
 

@@ -29,6 +29,7 @@ public class P2PMessageListener {
     public interface P2PEventListener {
         void onDirectMessageReceived(ChatMessage message);
         void onGroupMessageReceived(String groupId, ChatMessage message);
+        void onMessageRecalled(String msgId, String senderId, String groupIdOrEmpty);
         void onFileReceiveStarted(String transferId, String senderDisplayName, String fileName, long totalSize);
         void onFileReceiveProgress(String transferId, long receivedBytes, long totalSize);
         void onFileReceiveCompleted(String transferId, String groupIdOrEmpty, ChatMessage fileMessage);
@@ -107,25 +108,35 @@ public class P2PMessageListener {
 
             switch (type) {
                 case "MSG" -> {
-                    if (parts.length < 5) return;
-                    String senderId = parts[1];
-                    if (isBlocked(senderId)) return;
-                    String senderName = decodeB64(parts[2]);
-                    long ts = parseLong(parts[3], System.currentTimeMillis());
-                    String content = decodeB64(parts[4]);
-                    ChatMessage msg = ChatMessage.text(senderId.toLowerCase(), senderId, senderName, content, ts, true);
-                    listener.onDirectMessageReceived(msg);
-                }
-                case "GMSG" -> {
                     if (parts.length < 6) return;
-                    String groupId = parts[1];
+                    String msgId = parts[1];
                     String senderId = parts[2];
                     if (isBlocked(senderId)) return;
                     String senderName = decodeB64(parts[3]);
                     long ts = parseLong(parts[4], System.currentTimeMillis());
                     String content = decodeB64(parts[5]);
-                    ChatMessage msg = ChatMessage.text(groupId.toLowerCase(), senderId, senderName, content, ts, true);
+                    ChatMessage msg = ChatMessage.text(msgId, senderId.toLowerCase(), senderId, senderName, content, ts, true);
+                    listener.onDirectMessageReceived(msg);
+                }
+                case "GMSG" -> {
+                    if (parts.length < 7) return;
+                    String msgId = parts[1];
+                    String groupId = parts[2];
+                    String senderId = parts[3];
+                    if (isBlocked(senderId)) return;
+                    String senderName = decodeB64(parts[4]);
+                    long ts = parseLong(parts[5], System.currentTimeMillis());
+                    String content = decodeB64(parts[6]);
+                    ChatMessage msg = ChatMessage.text(msgId, groupId.toLowerCase(), senderId, senderName, content, ts, true);
                     listener.onGroupMessageReceived(groupId, msg);
+                }
+                case "RECALL" -> {
+                    if (parts.length < 4) return;
+                    String msgId = parts[1];
+                    String senderId = parts[2];
+                    if (isBlocked(senderId)) return;
+                    String groupId = parts[3];
+                    listener.onMessageRecalled(msgId, senderId, groupId);
                 }
                 case "FILE" -> handleIncomingFile(parts, in, out);
                 case "CALL_REQ" -> {
@@ -133,7 +144,8 @@ public class P2PMessageListener {
                     String callerId = parts[1];
                     if (isBlocked(callerId)) return;
                     String callerName = decodeB64(parts[2]);
-                    String callerIp = parts[3].isBlank() ? remoteHostIp : parts[3];
+                    String callerIp = (remoteHostIp != null && !remoteHostIp.isBlank() && !remoteHostIp.equals("0.0.0.0"))
+                            ? remoteHostIp : parts[3];
                     int callerTcp = Integer.parseInt(parts[4]);
                     int audioUdp = Integer.parseInt(parts[5]);
                     int videoUdp = Integer.parseInt(parts[6]);
@@ -145,7 +157,8 @@ public class P2PMessageListener {
                     String calleeId = parts[1];
                     if (isBlocked(calleeId)) return;
                     String calleeName = decodeB64(parts[2]);
-                    String calleeIp = parts[3].isBlank() ? remoteHostIp : parts[3];
+                    String calleeIp = (remoteHostIp != null && !remoteHostIp.isBlank() && !remoteHostIp.equals("0.0.0.0"))
+                            ? remoteHostIp : parts[3];
                     int audioUdp = Integer.parseInt(parts[4]);
                     int videoUdp = Integer.parseInt(parts[5]);
                     CallType callType = CallType.valueOf(parts[6]);
@@ -235,6 +248,7 @@ public class P2PMessageListener {
 
         String convKey = (groupId != null && !groupId.isBlank()) ? groupId.toLowerCase() : senderId.toLowerCase();
         ChatMessage fileMsg = ChatMessage.file(
+                transferId,
                 convKey,
                 senderId,
                 senderName,

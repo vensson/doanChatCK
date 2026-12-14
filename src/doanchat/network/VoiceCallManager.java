@@ -98,7 +98,7 @@ public class VoiceCallManager {
             } else {
                 notifyWarning("Không tìm thấy thiết bị loa hỗ trợ PCM 16kHz.");
             }
-        } catch (LineUnavailableException | SecurityException ex) {
+        } catch (Exception ex) {
             notifyWarning("Không thể mở loa: " + ex.getMessage());
             speaker = null;
         }
@@ -113,7 +113,7 @@ public class VoiceCallManager {
             } else {
                 notifyWarning("Không tìm thấy micro hỗ trợ PCM 16kHz (chế độ chỉ nghe).");
             }
-        } catch (LineUnavailableException | SecurityException ex) {
+        } catch (Exception ex) {
             notifyWarning("Không thể mở micro: " + ex.getMessage());
             microphone = null;
         }

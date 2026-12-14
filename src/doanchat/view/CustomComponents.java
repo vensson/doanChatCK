@@ -27,8 +27,10 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JPopupMenu;
 import javax.swing.JProgressBar;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -475,6 +477,10 @@ public final class CustomComponents {
 
     public static class ChatBubble extends JPanel {
         public ChatBubble(ChatMessage msg, boolean isGroupChat) {
+            this(msg, isGroupChat, null);
+        }
+
+        public ChatBubble(ChatMessage msg, boolean isGroupChat, java.util.function.Consumer<ChatMessage> onRecall) {
             super(new BorderLayout());
             setOpaque(false);
 
@@ -507,9 +513,19 @@ public final class CustomComponents {
                 stack.add(senderLbl);
             }
 
-            Color bg = incoming ? BUBBLE_INCOMING : BUBBLE_OUTGOING;
-            Color fg = incoming ? TEXT_PRIMARY : Color.WHITE;
-            RoundedPanel bubble = new RoundedPanel(16, bg, incoming ? BORDER_SUBTLE : null);
+            Color bg;
+            Color fg;
+            Color borderCol;
+            if (msg.isRecalled()) {
+                bg = new Color(238, 242, 247);
+                fg = TEXT_MUTED;
+                borderCol = BORDER_SUBTLE;
+            } else {
+                bg = incoming ? BUBBLE_INCOMING : BUBBLE_OUTGOING;
+                fg = incoming ? TEXT_PRIMARY : Color.WHITE;
+                borderCol = incoming ? BORDER_SUBTLE : null;
+            }
+            RoundedPanel bubble = new RoundedPanel(16, bg, borderCol);
             bubble.setLayout(new BorderLayout(8, 4));
             bubble.setBorder(new EmptyBorder(9, 13, 9, 13));
 
@@ -563,7 +579,7 @@ public final class CustomComponents {
                 textArea.setOpaque(false);
                 textArea.setLineWrap(true);
                 textArea.setWrapStyleWord(true);
-                textArea.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+                textArea.setFont(new Font("Segoe UI", msg.isRecalled() ? Font.ITALIC : Font.PLAIN, 13));
                 textArea.setForeground(fg);
 
                 FontMetrics fm = textArea.getFontMetrics(textArea.getFont());
@@ -573,6 +589,15 @@ public final class CustomComponents {
                 Dimension pref = textArea.getPreferredSize();
                 textArea.setPreferredSize(new Dimension(targetWidth, pref.height));
                 bubble.add(textArea, BorderLayout.CENTER);
+
+                if (!incoming && !msg.isRecalled() && onRecall != null) {
+                    attachRecallMenu(textArea, msg, onRecall);
+                }
+            }
+
+            if (!incoming && !msg.isRecalled() && onRecall != null) {
+                bubble.setToolTipText("Nhấn chuột phải để thu hồi (gỡ) tin nhắn");
+                attachRecallMenu(bubble, msg, onRecall);
             }
 
             bubble.setAlignmentX(incoming ? Component.LEFT_ALIGNMENT : Component.RIGHT_ALIGNMENT);
@@ -589,6 +614,26 @@ public final class CustomComponents {
 
             add(stack, incoming ? BorderLayout.WEST : BorderLayout.EAST);
             setMaximumSize(new Dimension(Integer.MAX_VALUE, stack.getPreferredSize().height + 8));
+        }
+
+        private static void attachRecallMenu(Component target, ChatMessage msg,
+                                             java.util.function.Consumer<ChatMessage> onRecall) {
+            JPopupMenu menu = new JPopupMenu();
+            JMenuItem recallItem = new JMenuItem("Thu hồi (Gỡ tin nhắn)");
+            recallItem.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+            recallItem.setForeground(DANGER_RED);
+            recallItem.addActionListener(e -> onRecall.accept(msg));
+            menu.add(recallItem);
+
+            target.addMouseListener(new MouseAdapter() {
+                private void maybeShow(MouseEvent e) {
+                    if (e.isPopupTrigger()) {
+                        menu.show(e.getComponent(), e.getX(), e.getY());
+                    }
+                }
+                @Override public void mousePressed(MouseEvent e) { maybeShow(e); }
+                @Override public void mouseReleased(MouseEvent e) { maybeShow(e); }
+            });
         }
     }
 

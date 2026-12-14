@@ -13,3 +13,4 @@
 ## Cách chạy
 1. Chạy `doanchat.ServerMain` trước để mở Central Registry Server (Port `9000`).
 2. Chạy `doanchat.Doanchat` để mở các cửa sổ Client và kết nối tới IP LAN của Server.
+

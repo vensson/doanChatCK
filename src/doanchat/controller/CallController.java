@@ -168,36 +168,31 @@ public class CallController implements CallWindow.CallControlListener {
 
         CallSession session = activeSession;
         PeerInfo caller = session.getRemotePeer();
-        try {
-            openCallWindow(caller.getDisplayName(), caller.getUserId(), session.getCallType(), "Đang kết nối P2P UDP...");
-            startMediaStreams(session);
-            session.markConnectedNow();
-            if (callWindow != null) callWindow.setCallStatus("Đang đàm thoại P2P UDP");
-            startDurationTimer();
-            systemNoticeCallback.accept(caller.getUserId(), "Đã chấp nhận " + session.getCallType().getDisplayName() + " với " + caller.getDisplayName() + ".");
+        openCallWindow(caller.getDisplayName(), caller.getUserId(), session.getCallType(), "Đang kết nối P2P UDP...");
+        startMediaStreams(session);
+        session.markConnectedNow();
+        if (callWindow != null) callWindow.setCallStatus("Đang đàm thoại P2P UDP");
+        startDurationTimer();
+        systemNoticeCallback.accept(caller.getUserId(), "Đã chấp nhận " + session.getCallType().getDisplayName() + " với " + caller.getDisplayName() + ".");
 
-            networkExecutor.submit(() -> {
-                try {
-                    sender.sendCallAccept(
-                            caller,
-                            localUser.getUserId(),
-                            localUser.getDisplayName(),
-                            localUser.getIpAddress(),
-                            voiceManager.getLocalUdpPort(),
-                            videoManager.getLocalUdpPort(),
-                            session.getCallType()
-                    );
-                } catch (IOException ex) {
-                    SwingUtilities.invokeLater(() -> {
-                        systemNoticeCallback.accept(caller.getUserId(), "Lỗi phản hồi chấp nhận cuộc gọi: " + ex.getMessage());
-                        cleanupSession();
-                    });
-                }
-            });
-        } catch (IOException ex) {
-            systemNoticeCallback.accept(caller.getUserId(), "Lỗi mở luồng UDP: " + ex.getMessage());
-            rejectIncomingCall();
-        }
+        networkExecutor.submit(() -> {
+            try {
+                sender.sendCallAccept(
+                        caller,
+                        localUser.getUserId(),
+                        localUser.getDisplayName(),
+                        localUser.getIpAddress(),
+                        voiceManager.getLocalUdpPort(),
+                        videoManager.getLocalUdpPort(),
+                        session.getCallType()
+                );
+            } catch (IOException ex) {
+                SwingUtilities.invokeLater(() -> {
+                    systemNoticeCallback.accept(caller.getUserId(), "Lỗi phản hồi chấp nhận cuộc gọi: " + ex.getMessage());
+                    cleanupSession();
+                });
+            }
+        });
     }
 
     public void rejectIncomingCall() {
@@ -224,18 +219,13 @@ public class CallController implements CallWindow.CallControlListener {
             activeSession.setRemoteIp(calleeIp);
             activeSession.setRemoteAudioUdpPort(audioUdpPort);
             activeSession.setRemoteVideoUdpPort(videoUdpPort);
-            try {
-                startMediaStreams(activeSession);
-                activeSession.markConnectedNow();
-                if (callWindow != null) {
-                    callWindow.setCallStatus("Đang đàm thoại P2P UDP");
-                }
-                startDurationTimer();
-                systemNoticeCallback.accept(calleeId, calleeDisplayName + " đã chấp nhận " + callType.getDisplayName() + ".");
-            } catch (IOException ex) {
-                systemNoticeCallback.accept(calleeId, "Không thể mở luồng đa phương tiện: " + ex.getMessage());
-                cleanupSession();
+            startMediaStreams(activeSession);
+            activeSession.markConnectedNow();
+            if (callWindow != null) {
+                callWindow.setCallStatus("Đang đàm thoại P2P UDP");
             }
+            startDurationTimer();
+            systemNoticeCallback.accept(calleeId, calleeDisplayName + " đã chấp nhận " + callType.getDisplayName() + ".");
         });
     }
 
@@ -257,11 +247,31 @@ public class CallController implements CallWindow.CallControlListener {
         });
     }
 
-    private void startMediaStreams(CallSession session) throws IOException {
-        voiceManager.startCall(session.getRemoteIp(), session.getRemoteAudioUdpPort());
-        if (session.getCallType() == CallType.VIDEO) {
-            videoManager.startVideoCall(session.getRemoteIp(), session.getRemoteVideoUdpPort());
-        }
+    private void startMediaStreams(CallSession session) {
+        String targetIp = session.getRemoteIp();
+        int audioPort = session.getRemoteAudioUdpPort();
+        int videoPort = session.getRemoteVideoUdpPort();
+        CallType type = session.getCallType();
+        String remoteId = session.getRemotePeer().getUserId();
+
+        networkExecutor.submit(() -> {
+            // 1. Start UDP Video stream FIRST (independent of audio hardware)
+            if (type == CallType.VIDEO) {
+                try {
+                    videoManager.startVideoCall(targetIp, videoPort);
+                } catch (Exception ex) {
+                    SwingUtilities.invokeLater(() ->
+                            systemNoticeCallback.accept(remoteId, "Lỗi mở luồng Video UDP: " + ex.getMessage()));
+                }
+            }
+            // 2. Start UDP Audio stream in its own isolated try/catch so audio hardware never kills video
+            try {
+                voiceManager.startCall(targetIp, audioPort);
+            } catch (Exception ex) {
+                SwingUtilities.invokeLater(() ->
+                        systemNoticeCallback.accept(remoteId, "Cảnh báo âm thanh UDP: " + ex.getMessage()));
+            }
+        });
     }
 
     private void openCallWindow(String displayName, String userId, CallType type, String statusText) {
@@ -312,6 +322,18 @@ public class CallController implements CallWindow.CallControlListener {
         activeSession.setCameraEnabled(next);
         videoManager.setCameraEnabled(next);
         if (callWindow != null) callWindow.setCameraEnabled(next);
+    }
+
+    @Override
+    public void onToggleVideoSource() {
+        if (activeSession == null || activeSession.getCallType() != CallType.VIDEO) return;
+        boolean toScreen = videoManager.getSourceMode() == VideoCallManager.VideoSourceMode.DEVICE_WEBCAM;
+        videoManager.setSourceMode(toScreen
+                ? VideoCallManager.VideoSourceMode.SCREEN_SHARE
+                : VideoCallManager.VideoSourceMode.DEVICE_WEBCAM);
+        if (callWindow != null) {
+            callWindow.setScreenShareActive(toScreen);
+        }
     }
 
     @Override
