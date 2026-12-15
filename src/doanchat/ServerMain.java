@@ -4,6 +4,7 @@ import doanchat.model.AccountCredentials;
 import doanchat.model.PeerInfo;
 import doanchat.network.CentralServer;
 import doanchat.network.NetworkUtils;
+import doanchat.network.WebBridgeServer;
 import doanchat.view.CustomComponents;
 import doanchat.view.CustomComponents.IconType;
 import doanchat.view.CustomComponents.RoundedButton;
@@ -62,6 +63,7 @@ public class ServerMain {
 
     public static void launchServerMonitor(int port) {
         CentralServer server = new CentralServer(port);
+        WebBridgeServer webBridge = new WebBridgeServer(WebBridgeServer.DEFAULT_WEB_PORT, port);
         String lanIp = NetworkUtils.detectLanIpAddress();
 
         JFrame frame = new JFrame("HelloChat Server — " + lanIp + ":" + port);
@@ -90,7 +92,7 @@ public class ServerMain {
         JLabel title = new JLabel("HelloChat Server");
         title.setFont(new Font("Segoe UI", Font.BOLD, 18));
         title.setForeground(CustomComponents.ACCENT_BLUE);
-        JLabel endpointLbl = new JLabel("IP: " + lanIp + "  •  Port: " + port + "  •  " + server.getDbDisplayInfo());
+        JLabel endpointLbl = new JLabel("IP: " + lanIp + ":" + port + "  •  Web iPhone: http://" + lanIp + ":" + WebBridgeServer.DEFAULT_WEB_PORT);
         endpointLbl.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         endpointLbl.setForeground(CustomComponents.TEXT_MUTED);
         titleCol.add(title);
@@ -244,6 +246,7 @@ public class ServerMain {
         // Start / Stop button behavior
         toggleServerBtn.addActionListener(e -> {
             if (server.isRunning()) {
+                webBridge.stop();
                 server.stop();
                 statusBadge.setText("● Đã dừng");
                 statusBadge.setForeground(CustomComponents.DANGER_RED);
@@ -252,6 +255,7 @@ public class ServerMain {
             } else {
                 try {
                     server.start();
+                    try { webBridge.start(); } catch (IOException ignored) {}
                     statusBadge.setText("● Đang chạy");
                     statusBadge.setForeground(CustomComponents.CALL_GREEN);
                     toggleServerBtn.setText("Dừng Server");
@@ -297,7 +301,10 @@ public class ServerMain {
         });
 
         frame.addWindowListener(new WindowAdapter() {
-            @Override public void windowClosing(WindowEvent e) { server.stop(); }
+            @Override public void windowClosing(WindowEvent e) {
+                webBridge.stop();
+                server.stop();
+            }
         });
 
         frame.setContentPane(root);
@@ -305,6 +312,12 @@ public class ServerMain {
 
         try {
             server.start();
+            try {
+                webBridge.start();
+                logArea.append("[" + LocalTime.now().format(TIME_FMT) + "] Web iPhone/Android sẵn sàng tại: http://" + lanIp + ":" + webBridge.getWebPort() + "\n");
+            } catch (IOException webEx) {
+                logArea.append("[" + LocalTime.now().format(TIME_FMT) + "] Không mở được cổng Web 8080: " + webEx.getMessage() + "\n");
+            }
             refreshAccountsTable.run();
             tabs.setTitleAt(0, "Quản lý tài khoản (" + server.getAccountCount() + ")");
         } catch (IOException ex) {

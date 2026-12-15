@@ -65,7 +65,7 @@ public class MainChatController implements
         RegistryClient.RegistryListener,
         P2PMessageListener.P2PEventListener {
 
-    public static final int MAX_STRANGER_MESSAGES = 4;
+    public static final int MAX_STRANGER_MESSAGES = 3;
 
     private final User localUser;
     private final RegistryClient registryClient;
@@ -183,7 +183,7 @@ public class MainChatController implements
                 int alreadySent = strangerSentCounts.getOrDefault(targetKey, 0);
                 if (alreadySent >= MAX_STRANGER_MESSAGES) {
                     addSystemNotice(target.getUserId(), "Bạn đã gửi tối đa 3/3 tin nhắn làm quen. Hãy chờ "
-                            + target.getDisplayName() + " chấp nhận kết bạn!");
+                            + target.getDisplayName() + " chấp nhận kết bạn!"); 
                     syncActiveHeaderAndSidebar();
                     return;
                 }
