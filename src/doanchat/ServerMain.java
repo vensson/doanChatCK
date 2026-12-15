@@ -90,7 +90,7 @@ public class ServerMain {
         JLabel title = new JLabel("HelloChat Server");
         title.setFont(new Font("Segoe UI", Font.BOLD, 18));
         title.setForeground(CustomComponents.ACCENT_BLUE);
-        JLabel endpointLbl = new JLabel("IP: " + lanIp + "  •  Port: " + port);
+        JLabel endpointLbl = new JLabel("IP: " + lanIp + "  •  Port: " + port + "  •  " + server.getDbDisplayInfo());
         endpointLbl.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         endpointLbl.setForeground(CustomComponents.TEXT_MUTED);
         titleCol.add(title);

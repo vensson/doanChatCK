@@ -21,10 +21,14 @@ public class AccountCredentials implements Serializable {
     private final long createdAtMillis;
 
     public AccountCredentials(String userId, String displayName, String passwordHash) {
+        this(userId, displayName, passwordHash, System.currentTimeMillis());
+    }
+
+    public AccountCredentials(String userId, String displayName, String passwordHash, long createdAtMillis) {
         this.userId = normalizeUserId(userId);
         this.displayName = displayName;
         this.passwordHash = passwordHash;
-        this.createdAtMillis = System.currentTimeMillis();
+        this.createdAtMillis = createdAtMillis;
     }
 
     public static String normalizeUserId(String raw) {

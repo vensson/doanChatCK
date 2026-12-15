@@ -76,6 +76,7 @@ public class MainChatFrame extends JFrame {
     private RoundedTextField searchField;
     private SidebarFilter activeFilter = SidebarFilter.ALL;
     private RoundedButton tabAllBtn, tabFriendsBtn, tabRequestsBtn, tabGroupsBtn, tabBlockedBtn;
+    private int pendingFriendRequestCount = 0;
     private JPanel conversationListPanel;
 
     private List<PeerInfo> peers = new ArrayList<>();
@@ -256,7 +257,24 @@ public class MainChatFrame extends JFrame {
     }
 
     private RoundedButton makeFilterTab(String label, SidebarFilter filter) {
-        RoundedButton btn = new RoundedButton(label, CustomComponents.BG_INPUT, CustomComponents.BG_HOVER, CustomComponents.TEXT_MUTED, 8);
+        RoundedButton btn = new RoundedButton(label, CustomComponents.BG_INPUT, CustomComponents.BG_HOVER, CustomComponents.TEXT_MUTED, 8) {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                super.paintComponent(g);
+                if (filter == SidebarFilter.REQUESTS && pendingFriendRequestCount > 0) {
+                    java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    int dotSize = 9;
+                    int dx = getWidth() - dotSize - 3;
+                    int dy = 3;
+                    g2.setColor(Color.WHITE);
+                    g2.fillOval(dx - 1, dy - 1, dotSize + 2, dotSize + 2);
+                    g2.setColor(CustomComponents.DANGER_RED);
+                    g2.fillOval(dx, dy, dotSize, dotSize);
+                    g2.dispose();
+                }
+            }
+        };
         btn.setFont(new Font("Segoe UI", Font.BOLD, 11));
         btn.setBorder(new EmptyBorder(5, 2, 5, 2));
         btn.addActionListener(e -> {
@@ -547,6 +565,13 @@ public class MainChatFrame extends JFrame {
         serverStatusLabel.setForeground(online ? CustomComponents.CALL_GREEN : CustomComponents.DANGER_RED);
     }
 
+    public void ensureGroupsVisibleInSidebar() {
+        if (activeFilter != SidebarFilter.ALL && activeFilter != SidebarFilter.GROUPS) {
+            activeFilter = SidebarFilter.ALL;
+            updateFilterTabStyles();
+        }
+    }
+
     public void updateSidebarData(List<PeerInfo> peers, List<GroupChat> groups,
                                   PeerInfo activePeer, GroupChat activeGroup) {
         this.peers = new ArrayList<>(peers);
@@ -555,7 +580,9 @@ public class MainChatFrame extends JFrame {
         this.selectedGroup = activeGroup;
 
         long reqCount = peers.stream().filter(PeerInfo::isFriendRequestIncoming).count();
+        this.pendingFriendRequestCount = (int) reqCount;
         tabRequestsBtn.setText(reqCount > 0 ? "Mời(" + reqCount + ")" : "Lời mời");
+        tabRequestsBtn.repaint();
         renderConversationList();
     }
 

@@ -3,6 +3,10 @@ build/
 dist/
 *.class
 *.jar
+!lib/*.jar
+
+# Word temporary lock files
+~$*.docx
 
 # NetBeans private files
 nbproject/private/
